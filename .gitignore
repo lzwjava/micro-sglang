@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# private: ssh host/port for the remote GPU box
+server.sh
+
+# logs / benchmark output
+*.log
+bench-results.json

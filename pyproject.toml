@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "micro-sglang"
+version = "0.1.0"
+description = "A minimal, from-scratch SGLang: RadixAttention prefix caching, cache-aware batching, and a gen/fork/join frontend"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "torch",
+    "transformers",
+    "safetensors",
+    "huggingface_hub",
+    "fastapi",
+    "uvicorn",
+    "pydantic",
+]
+
+[tool.setuptools]
+packages = ["micro_sglang"]
+
+[tool.setuptools.package-data]
+micro_sglang = ["web/*.html"]

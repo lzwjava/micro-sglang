@@ -69,6 +69,8 @@
   }
   #status.online .dot { background: var(--ok); }
   #status.offline .dot { background: var(--err); }
+  #cache { color: #8fd6ff; border-color: #24425c; background: #101b26; }
+  #cache.idle { color: var(--muted); border-color: var(--border); background: var(--panel-2); }
 
   button {
     font: inherit;
@@ -237,6 +239,7 @@
 <header>
   <h1>micro<span>-</span>sglang</h1>
   <span class="badge" id="model">…</span>
+  <span class="badge" id="cache" title="RadixAttention: prompt tokens reused from the KV cache">cache –</span>
   <div class="spacer"></div>
   <div id="status"><span class="dot"></span><span id="statusText">connecting</span></div>
   <button id="clear" title="Clear conversation">Clear</button>
@@ -279,6 +282,7 @@
   const modelEl = $("model");
   const statusEl = $("status");
   const statusText = $("statusText");
+  const cacheEl = $("cache");
 
   const state = { history: [], model: null, busy: false, ctrl: null };
 
@@ -340,6 +344,32 @@
       statusEl.className = "offline";
       statusText.textContent = "unreachable";
       modelEl.textContent = "no model";
+    }
+  }
+
+  // ---------------------------------------------------------------- radix cache stats
+  const fmtK = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n}`);
+  async function pollStats() {
+    try {
+      const r = await fetch("/stats", { cache: "no-store" });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const s = await r.json();
+      if (s.radix_cache === false) {
+        cacheEl.textContent = "cache off";
+        cacheEl.classList.add("idle");
+        return;
+      }
+      const hit = Math.round((s.hit_rate || 0) * 100);
+      cacheEl.classList.toggle("idle", !s.hit_tokens);
+      cacheEl.textContent = `cache ${hit}% · ${fmtK(s.pool_used)}/${fmtK(s.pool_total)}`;
+      cacheEl.title =
+        `RadixAttention KV pool\n` +
+        `reused prompt tokens: ${s.hit_tokens} of ${s.query_tokens} (hit rate ${hit}%)\n` +
+        `cached now: ${s.cached_tokens} · inserted ${s.inserted_tokens} · evicted ${s.evicted_tokens}\n` +
+        `pool: ${s.pool_used}/${s.pool_total} token slots (${Math.round((s.pool_usage || 0) * 100)}%)`;
+    } catch {
+      cacheEl.textContent = "cache –";
+      cacheEl.classList.add("idle");
     }
   }
 
@@ -433,6 +463,7 @@
       if (cachedTokens) bits.push(`${cachedTokens} tok cached`);
       if (meta.dataset.finish === "length") bits.push("hit max tokens");
       meta.textContent = bits.join(" · ");
+      pollStats();
     } catch (e) {
       const aborted = e.name === "AbortError";
       content.innerHTML = out ? renderMarkdown(out) : "";
@@ -497,6 +528,8 @@
   });
 
   boot();
+  pollStats();
+  setInterval(pollStats, 2000);
   promptEl.focus();
 })();
 </script>

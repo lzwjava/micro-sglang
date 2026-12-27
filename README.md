@@ -26,6 +26,11 @@ adds on top:
   `/stats` endpoint exposing cache hit rate and pool usage.
 - A single-file chat UI at `/` that shows **how many prompt tokens were cached**.
 
+Live instance: <https://sglang.lzwjava.com/> (Qwen2.5-0.5B-Instruct, fp16, GTX 1080)
+— the sibling of the micro-vllm demo at <https://vllm.lzwjava.com/>. The chat UI
+is at `/`, the OpenAI API at `/v1`, and `/stats` shows the live radix-cache hit
+rate (rendered in the header as `cache 47% · 512/24576`).
+
 ## How prefix caching works here
 
 Every prompt token gets one slot in the KV pool. A radix tree maps token
@@ -179,6 +184,38 @@ SSE, keeps multi-turn history, and shows TTFT / tok-per-second / total time plus
 the number of prompt tokens served from the radix cache. Because the UI sends
 the whole conversation each turn, **every turn after the first is a prefix-cache
 hit** — the same effect SGLang gets for multi-turn chat.
+
+## Deploy (vast.ai container + supervisor + Cloudflare tunnel)
+
+The live demo runs on a single 8 GB GTX 1080 next to a 7B llama.cpp server and
+the micro-vllm demo, so the KV pool is explicitly capped instead of sized from
+free VRAM:
+
+```bash
+# 1. code + deps (the image already has torch in /venv/main)
+git clone https://github.com/lzwjava/micro-sglang.git /workspace/micro-sglang
+source /venv/main/bin/activate && uv pip install -r /workspace/micro-sglang/requirements.txt
+
+# 2. supervised service -> http://localhost:10201/  (files in deploy/vastai/)
+install -m755 deploy/vastai/microsglang.sh   /opt/supervisor-scripts/microsglang.sh
+install -m644 deploy/vastai/microsglang.conf /etc/supervisor/conf.d/microsglang.conf
+supervisorctl update && supervisorctl status microsglang
+
+# 3. public hostname: sglang.lzwjava.com -> http://localhost:10201
+echo '<cloudflare tunnel token>' > /etc/cloudflared/sglang.token
+install -m755 deploy/vastai/cloudflared-sglang.sh   /opt/supervisor-scripts/cloudflared-sglang.sh
+install -m644 deploy/vastai/cloudflared-sglang.conf /etc/supervisor/conf.d/cloudflared-sglang.conf
+supervisorctl update && supervisorctl start cloudflared-sglang
+```
+
+Logs: `tail -f /var/log/portal/microsglang.log`. Without a named tunnel, a
+throwaway URL is available from `cloudflared tunnel --url http://localhost:10201`
+(a `*.trycloudflare.com` hostname), and `ssh -L 8080:localhost:10201` works too.
+
+```bash
+curl -s localhost:10201/health     # {"status":"ok"}
+curl -s localhost:10201/stats      # radix-cache hit rate + pool usage
+```
 
 ## Benchmark
 

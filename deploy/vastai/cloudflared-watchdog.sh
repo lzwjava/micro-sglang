@@ -14,12 +14,13 @@ FAILS_MAX="${WATCHDOG_FAILS:-3}"
 COOLDOWN="${WATCHDOG_COOLDOWN:-600}"
 
 # program -> cloudflared metrics port (/ready returns 200 while connected)
-PROGS="cloudflared-chat cloudflared-vllm cloudflared-sglang"
+PROGS="cloudflared-chat cloudflared-vllm cloudflared-sglang cloudflared-flux"
 port_of() {
   case "$1" in
     cloudflared-chat)   echo 20250 ;;
     cloudflared-vllm)   echo 20251 ;;
     cloudflared-sglang) echo 20252 ;;
+    cloudflared-flux)   echo 20253 ;;
   esac
 }
 

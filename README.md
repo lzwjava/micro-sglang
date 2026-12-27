@@ -202,7 +202,21 @@ install -m644 deploy/vastai/microsglang.conf /etc/supervisor/conf.d/microsglang.
 supervisorctl update && supervisorctl status microsglang
 
 # 3. public hostname: sglang.lzwjava.com -> http://localhost:10201
+#    a) create a remotely-managed tunnel, its ingress config and the CNAME
+#       (Cloudflare API, account + zone ids as in the dashboard)
+#       POST /accounts/$ACC/cfd_tunnel            {"name":"sglang","config_src":"cloudflare"}
+#       PUT  /accounts/$ACC/cfd_tunnel/$TUN/configurations
+#            {"config":{"ingress":[{"hostname":"sglang.lzwjava.com",
+#                                    "service":"http://localhost:10201"},
+#                                   {"service":"http_status:404"}]}}
+#       POST /zones/$ZONE/dns_records  {CNAME sglang -> $TUN.cfargotunnel.com, proxied}
+#    b) IMPORTANT: the zone has a catch-all worker route *.lzwjava.com/* that serves
+#       the blog, so every proxied hostname needs an explicit passthrough route:
+#       POST /zones/$ZONE/workers/routes  {"pattern":"sglang.lzwjava.com/*",
+#                                        "script":"lzwjava-passthrough"}
+#       (same as vllm.lzwjava.com) — without it the hostname returns the blog.
 echo '<cloudflare tunnel token>' > /etc/cloudflared/sglang.token
+chmod 600 /etc/cloudflared/sglang.token
 install -m755 deploy/vastai/cloudflared-sglang.sh   /opt/supervisor-scripts/cloudflared-sglang.sh
 install -m644 deploy/vastai/cloudflared-sglang.conf /etc/supervisor/conf.d/cloudflared-sglang.conf
 supervisorctl update && supervisorctl start cloudflared-sglang

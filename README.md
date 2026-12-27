@@ -185,6 +185,12 @@ the number of prompt tokens served from the radix cache. Because the UI sends
 the whole conversation each turn, **every turn after the first is a prefix-cache
 hit** — the same effect SGLang gets for multi-turn chat.
 
+Theme: a vibrant aurora/gradient look with a **light + dark mode** toggle in the
+header (persisted in `localStorage`, defaults to `prefers-color-scheme`; the
+theme is applied in `<head>` so there is no flash on load). The header badge
+polls `/stats` and reads `cache 79% · 1.2k/24.6k` — RadixAttention hit rate and
+KV-pool occupancy, live.
+
 ## Deploy (vast.ai container + supervisor + Cloudflare tunnel)
 
 The live demo runs on a single 8 GB GTX 1080 next to a 7B llama.cpp server and

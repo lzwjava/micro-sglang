@@ -226,7 +226,19 @@ chmod 600 /etc/cloudflared/sglang.token
 install -m755 deploy/vastai/cloudflared-sglang.sh   /opt/supervisor-scripts/cloudflared-sglang.sh
 install -m644 deploy/vastai/cloudflared-sglang.conf /etc/supervisor/conf.d/cloudflared-sglang.conf
 supervisorctl update && supervisorctl start cloudflared-sglang
+#    keep autostart=true in that unit: with autostart=false the tunnel stays
+#    STOPPED across a host reboot while the sibling tunnels return, and the site
+#    serves Cloudflare Error 1033 even though every service is healthy.
+install -m755 deploy/vastai/cloudflared-watchdog.sh   /opt/supervisor-scripts/cloudflared-watchdog.sh
+install -m644 deploy/vastai/cloudflared-watchdog.conf /etc/supervisor/conf.d/cloudflared-watchdog.conf
+supervisorctl update
 ```
+
+The watchdog polls each tunnel's `/ready` endpoint (metrics ports
+20250/20251/20252) and restarts the tunnel after 3 consecutive failures, 60 s
+apart, with a 10-minute cooldown. Worth running on a shared host: cloudflared can
+sit `RUNNING` while its edge connections are gone, and supervisor's `autorestart`
+never notices — which is exactly how all three demos served Error 1033 at once.
 
 Logs: `tail -f /var/log/portal/microsglang.log`. Without a named tunnel, a
 throwaway URL is available from `cloudflared tunnel --url http://localhost:10201`

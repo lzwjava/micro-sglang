@@ -7,6 +7,9 @@ utils=/opt/supervisor-scripts/utils
 
 source /venv/main/bin/activate
 export HF_HOME=/workspace/.hf_home
+# guard against prefill-logit spikes: 2048 tok x 151936 vocab x 2 B = 622 MB
+# (more than the free VRAM next to llama.cpp + micro-vllm, which OOM-killed the engine)
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 M="${MICRO_SGLANG_MODEL:-Qwen/Qwen2.5-0.5B-Instruct}"
 P="${MICRO_SGLANG_PORT:-10201}"
@@ -22,5 +25,5 @@ exec python -m micro_sglang serve \
   --served-model-name qwen2.5-0.5b-instruct \
   --max-model-len 8192 \
   --max-num-seqs 8 \
-  --max-num-batched-tokens 2048 \
+  --max-num-batched-tokens 512 \
   --max-total-tokens "${MICRO_SGLANG_KV_TOKENS:-24576}"

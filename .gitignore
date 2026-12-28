@@ -10,3 +10,8 @@ server.sh
 # logs / benchmark output
 *.log
 bench-results.json
+
+# private: credentials / host details for the remote GPU box + CF API
+secrets.local.*
+notes.local.*
+private/
